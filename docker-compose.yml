@@ -1,0 +1,54 @@
+services:
+  reverse-proxy:
+    build: ./proxy
+    container_name: secure-ca-proxy
+    ports:
+      - "${HOST_PORT}:80"
+    volumes:
+      - ./proxy/.htpasswd:/etc/nginx/.htpasswd:ro
+    depends_on:
+      - public-app
+      - admin-service
+    networks:
+      - public_net
+      - protected_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  public-app:
+    build: ./app
+    container_name: secure-ca-public
+    expose:
+      - "80"
+    networks:
+      - public_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  admin-service:
+    build: ./admin
+    container_name: secure-ca-admin
+    expose:
+      - "80"
+    networks:
+      - protected_net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+networks:
+  public_net:
+    driver: bridge
+  protected_net:
+    driver: bridge
